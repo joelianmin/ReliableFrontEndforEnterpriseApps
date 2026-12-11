@@ -15,7 +15,8 @@
     "cek": "node scripts/cek.mjs",
     "laporan": "node scripts/laporan.mjs",
     "kunci-test": "node scripts/kunci-test.mjs",
-    "verifikasi": "node scripts/verifikasi.mjs"
+    "verifikasi": "node scripts/verifikasi.mjs",
+    "lint": "eslint ."
   },
   "dependencies": {
     "next": "^16.5.1",
