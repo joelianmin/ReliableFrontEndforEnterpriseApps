@@ -1214,6 +1214,47 @@ Periksa ukuran bundle dengan bundle analyzer, dan ganti library berat bila ada a
 
 Setiap ketukan keyboard mengirim request (lihat bagian 10). **After:** debounce 300–500 ms dan minimal 3 karakter.
 
+### Mengukur: Core Web Vitals
+
+Keluhan "lambat" dan "suka loncat" tidak bisa diperbaiki sebelum diterjemahkan ke angka. Tiga metrik Core Web Vitals mengukur pengalaman dari sisi user, bukan dari sisi kode:
+
+| Metrik | Yang diukur | Pertanyaan user | Baik |
+| --- | --- | --- | --- |
+| **LCP** (Largest Contentful Paint) | Kapan elemen terbesar di layar (biasanya gambar atau judul utama) selesai tampil | "Kapan halamannya muncul?" | ≤ 2,5 detik |
+| **INP** (Interaction to Next Paint) | Jeda dari klik/ketikan sampai layar berubah, diambil dari interaksi terlambat selama halaman dipakai | "Kenapa ketikanku tertahan?" | ≤ 200 ms |
+| **CLS** (Cumulative Layout Shift) | Total pergeseran konten yang tidak diminta user | "Kenapa aku salah klik?" | ≤ 0,1 |
+
+#### Before: gambar utama di-lazy-load, tanpa ukuran, dan pengumuman yang mendorong konten
+
+```tsx
+<Banner />                                     {/* muncul 1 detik kemudian, mendorong semua konten ke bawah */}
+<img src="/hero.jpg" alt="Kantor klaim" loading="lazy" />   {/* tanpa width/height */}
+<input onChange={e => { setQ(e.target.value); }} />          {/* render ulang menjalankan perhitungan 5.000 klaim */}
+```
+
+**Kenapa bermasalah**
+
+- `loading="lazy"` pada gambar utama membuat browser **menunda** gambar yang justru paling penting. LCP memburuk.
+- Tanpa `width`/`height`, browser tidak tahu tinggi gambar sampai gambar selesai diunduh. Saat gambar datang, semua konten di bawahnya melompat. Begitu juga banner yang muncul tanpa ruang yang dipesan. CLS naik.
+- Perhitungan berat yang berjalan setiap ketikan memblokir main thread, sehingga huruf yang diketik baru muncul ratusan milidetik kemudian. INP buruk.
+
+#### After
+
+```tsx
+<div role="region" aria-label="Pengumuman" style={{ minHeight: 56 }}>{pesan}</div>   {/* kursi sudah dipesan */}
+<img src="/hero.jpg" alt="Kantor klaim" width={1200} height={675} fetchPriority="high"
+     style={{ width: '100%', height: 'auto' }} />
+
+const qTertunda = useDeferredValue(q);                       // ketikan diprioritaskan
+const ringkasan = useMemo(() => hitungRingkasan(KLAIM, qTertunda), [qTertunda]);
+```
+
+**Lab vs lapangan.** Lighthouse (*lab*) mengukur satu kali muat di laptopmu dengan jaringan dan CPU yang disimulasikan. Hasilnya bisa dibandingkan sebelum/sesudah, tapi berfluktuasi ±10–20% antar-run. Data *lapangan* (RUM, *Real User Monitoring*, misalnya CrUX atau pustaka `web-vitals` yang mengirim angka dari browser user) menunjukkan pengalaman nyata: perangkat murah, jaringan seluler, dan interaksi sungguhan. INP hanya muncul jika ada interaksi, jadi Lighthouse mode Navigation tidak mengukurnya. Pakai panel **Performance → Live metrics** di DevTools.
+
+**Membaca laporan Lighthouse.** Lihat angka metrik dulu, bukan skornya. Lalu buka **Diagnostics**: setiap temuan menunjuk elemen penyebabnya (misalnya *Largest Contentful Paint element* atau *Avoid large layout shifts*). Perbaiki satu hal, ukur ulang, lalu simpan laporan sebelum/sesudah sebagai bukti.
+
+> **Yang wajib kamu bisa (level junior):** membaca laporan Lighthouse dan Web Vitals; menjelaskan LCP, INP, dan CLS dari sisi user; membuktikan sebuah optimasi berhasil dengan angka sebelum/sesudah. Latihan: [17 Web Vitals](starter-lanjutan/latihan/17-web-vitals/README.md).
+
 **Urutan kerja performa**
 
 1. Ukur di kondisi nyata: Chrome DevTools (Performance, Network throttling), React Profiler, Core Web Vitals (LCP, INP, CLS).
@@ -1594,6 +1635,286 @@ test('approver kedua melihat banner konflik', async ({ browser }) => {
 
 **Pegangan:** uji apa yang dilihat dan dilakukan user, palsukan API di level jaringan dengan MSW, dan jadikan race condition, klik ganda, serta `409` sebagai test, bukan sekadar harapan.
 
+## 19. Arsitektur rendering: di mana HTML dilahirkan
+
+**Intuisi.** Ada dua cara menyajikan nasi goreng. Restoran A memberi bahan mentah dan resep, lalu pelanggan memasak sendiri di meja: piring pertama baru siap setelah pelanggan selesai memasak (CSR). Restoran B memasak di dapur, lalu mengantar piring yang sudah jadi: pelanggan langsung bisa melihat dan mencium makanannya, meski sendoknya baru bisa dipakai setelah pelayan datang membawanya (SSR + hydration). Pertanyaannya bukan mana yang lebih baik, tapi **di mana** dan **kapan** HTML dibuat.
+
+| Strategi | HTML dibuat di | Kapan | Isi *View Page Source* | Contoh di aplikasi klaim |
+| --- | --- | --- | --- | --- |
+| **CSR** (Client-Side Rendering) | Browser | Setelah JavaScript diunduh dan dijalankan | `<div id="root"></div>` kosong + `<script>` | Starter latihan 6 jam (Vite SPA) |
+| **SSR** (Server-Side Rendering) | Server | Setiap request | HTML lengkap berisi data klaim | Halaman detail klaim yang datanya berubah terus |
+| **SSG** (Static Site Generation) | Server | Sekali, saat build | HTML lengkap, sama untuk semua user | Halaman panduan pengajuan klaim |
+
+Next.js memakai ketiganya dalam satu aplikasi: setiap route dipilih otomatis (lihat simbol `○` statis dan `ƒ` dinamis di output `npm run build`).
+
+### Hydration: render dua kali, hasil harus sama
+
+Dengan SSR, komponen dirender **dua kali**: di server menjadi HTML, lalu di browser untuk "menghidupkan" HTML itu (memasang event handler dan state). Proses kedua disebut **hydration**. React mengharapkan render pertama di browser **persis sama** dengan HTML dari server. Kalau berbeda, React melapor *hydration mismatch*, membuang HTML server, dan merender ulang dari nol. User melihat kedipan, dan keuntungan SSR hilang.
+
+### Before: render yang bergantung pada waktu, keacakan, dan `window`
+
+```tsx
+'use client';
+export function KartuKlaim({ claim }: { claim: ClaimDetail }) {
+  const id = `catatan-${Math.random()}`;                       // beda di server dan browser
+  const polis = typeof window !== 'undefined'                   // server: false, browser: true
+    ? claim.policyNumber.slice(0, 24) + '…' : claim.policyNumber;
+  return (
+    <article>
+      <p>{polis}</p>
+      <p>Diperbarui: {new Date().toLocaleString()}</p>          {/* jam & zona waktu server ≠ browser */}
+      <label htmlFor={id}>Catatan</label><textarea id={id} />
+    </article>
+  );
+}
+```
+
+**Kenapa bermasalah**
+
+- `new Date()` dibaca dua kali pada detik yang berbeda, di mesin yang zona waktunya bisa berbeda (server di UTC, user di WIB).
+- `Math.random()` menghasilkan id berbeda, sehingga atribut `id`/`htmlFor` di HTML server tidak cocok dengan render browser.
+- `typeof window` bernilai berbeda di server dan browser, jadi cabangnya berbeda.
+
+### After
+
+```tsx
+const FORMAT = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+
+export function KartuKlaim({ claim }: { claim: ClaimDetail }) {
+  const id = useId();                                                    // sama di server dan browser
+  return (
+    <article>
+      <p style={{ overflowWrap: 'anywhere' }}>{claim.policyNumber}</p>     {/* lebar layar urusan CSS */}
+      <p>Diperbarui: {FORMAT.format(new Date(claim.updatedAt))}</p>        {/* dari data, zona waktu eksplisit */}
+      <label htmlFor={id}>Catatan</label><textarea id={id} />
+    </article>
+  );
+}
+```
+
+Aturannya: apa pun yang berbeda antara dua lingkungan atau dua waktu tidak boleh ikut menentukan render pertama. Kalau benar-benar butuh nilai dari browser (lebar layar, `localStorage`), baca di `useEffect`, yang baru berjalan **setelah** hydration.
+
+### Server Component dan Client Component: di mana batasnya?
+
+Di App Router Next.js, setiap komponen adalah **Server Component** kecuali file-nya diawali `'use client'`.
+
+| | Server Component | Client Component (`'use client'`) |
+| --- | --- | --- |
+| Berjalan di | Server saja | Server (SSR) **dan** browser |
+| Kodenya dikirim ke browser | Tidak | Ya, beserta semua yang diimpornya |
+| Boleh membaca database/rahasia | Ya | **Tidak** |
+| `useState`, `useEffect`, `onClick` | Tidak | Ya |
+
+`'use client'` adalah **batas**: file itu, dan semua modul yang diimpornya, ikut menjadi JavaScript di browser.
+
+### Before: `'use client'` di akar halaman
+
+```tsx
+'use client';                                   // satu baris ini mengubah seluruh halaman menjadi kode browser
+import { ambilKlaimInternal } from './db';      // ... termasuk db.ts dan catatan investigasinya
+export function HalamanKlaim({ id }) {
+  const data = ambilKlaimInternal(id);
+  const [disetujui, setDisetujui] = useState(false);
+  ...
+}
+```
+
+**Kenapa bermasalah:** isi `db.ts`, termasuk catatan investigasi yang rahasia, ikut ter-bundle dan bisa dibaca siapa pun lewat DevTools → Sources. Halaman juga mengirim lebih banyak JavaScript dari yang perlu.
+
+### After: batas di daun
+
+```tsx
+// HalamanKlaim.tsx: Server Component
+import { ambilKlaimInternal } from './db';
+export function HalamanKlaim({ id }) {
+  const { claim } = ambilKlaimInternal(id)!;         // catatan rahasia tidak diteruskan ke client
+  return <section><h2>{claim.claimNumber}</h2><TombolSetujui /></section>;
+}
+
+// TombolSetujui.tsx: satu-satunya bagian interaktif
+'use client';
+export function TombolSetujui() {
+  const [disetujui, setDisetujui] = useState(false);
+  return <button onClick={() => setDisetujui(true)}>{disetujui ? 'Disetujui ✓' : 'Setujui klaim'}</button>;
+}
+```
+
+Error yang sering ditemui junior di minggu pertama, dan artinya:
+
+- **`window is not defined`**: kode yang membaca `window`/`document`/`localStorage` berjalan saat SSR. Pindahkan ke `useEffect` atau event handler.
+- **`useState` only works in Client Components**: hook dipakai di Server Component. Pindahkan bagian interaktif ke komponen `'use client'` yang kecil.
+- **Functions cannot be passed directly to Client Components**: Server Component mengoper fungsi (`onClick={...}`) ke Client Component. Pindahkan handler ke dalam Client Component.
+- **Hydration failed because the server rendered HTML didn't match the client**: lihat bagian hydration di atas.
+
+> **Yang wajib kamu bisa (level junior):** menjelaskan beda CSR, SSR, dan SSG dari apa yang diterima browser; membedakan kode yang berjalan di server dan di client; men-debug *hydration mismatch* dan `window is not defined`. Latihan: [13 Hydration mismatch](starter-lanjutan/latihan/13-hydration/README.md), [14 Batas server/client](starter-lanjutan/latihan/14-batas-server-client/README.md).
+>
+> *Level senior (bacaan, tidak dilatih):* memilih strategi rendering per route, streaming dengan `Suspense`, dan menimbang biaya server vs biaya JavaScript di browser.
+
+## 20. Platform web dan jaringan: perjalanan satu byte dari server ke piksel
+
+**Intuisi.** Mengirim paket lewat ekspedisi: alamat dicari dulu (DNS), kurir datang ke gudang (koneksi TCP/TLS), paket diambil (request/response), lalu disusun di rumah (parsing dan rendering). Tetangga yang menyimpan paket titipan adalah **cache**: kalau tetangga diberi tahu "simpan setahun", kamu tidak akan pernah tahu ada paket baru. Banyak bug "aneh" di front end sebenarnya terjadi di perjalanan ini, bukan di kode React.
+
+### Membaca tab Network
+
+Setiap baris di DevTools → Network menjawab empat pertanyaan:
+
+| Kolom/bagian | Pertanyaan | Contoh temuan |
+| --- | --- | --- |
+| **Status** | Berhasil? Dari mana? | `200`, `304 Not Modified`, `401`, `(disk cache)` |
+| **Size** | Diunduh ulang atau dari cache? | `(memory cache)`, `(disk cache)`, `412 B` untuk respons 304 |
+| **Timing** | Lambat di mana? | *Waiting for server response* lama → server lambat; *Content Download* lama → respons terlalu besar |
+| **Headers** | Apa kesepakatan cache dan cookie-nya? | `Cache-Control`, `ETag`, `Set-Cookie`, `Access-Control-Allow-Origin` |
+
+Urutan dasar halaman dimuat (*critical rendering path*): HTML diunduh → browser menemukan CSS dan JavaScript → CSS harus selesai sebelum halaman digambar (*render-blocking*) → JavaScript menghidupkan halaman. Karena itu, aset yang ditemukan lebih awal dan berukuran lebih kecil mempercepat semuanya.
+
+### HTTP caching: siapa boleh menyimpan, berapa lama
+
+| Header | Arti | Cocok untuk |
+| --- | --- | --- |
+| `Cache-Control: no-store` | Jangan simpan sama sekali | Data yang sangat sensitif |
+| `Cache-Control: no-cache` | Boleh simpan, tapi **wajib tanya server dulu** setiap kali | `index.html`, respons API yang punya `ETag` |
+| `Cache-Control: public, max-age=31536000, immutable` | Simpan setahun, tak perlu bertanya | Aset ber-hash: `app.3f9a1c.js` |
+| `ETag: "c-1-7"` + `If-None-Match` | "Versiku `c-1-7`, masih sama?" → `304` tanpa body | Data yang jarang berubah tapi harus selalu benar |
+
+`no-cache` sering disalahpahami sebagai "jangan simpan". Artinya justru "simpan, tapi cek ulang".
+
+### Before: "user masih melihat versi lama setelah deploy"
+
+```ts
+function cacheHeadersFor(path: string) {
+  if (path.endsWith('.js')) return { 'Cache-Control': 'no-store' };   // aset yang aman di-cache malah tak pernah disimpan
+  return { 'Cache-Control': 'public, max-age=31536000' };              // index.html disimpan setahun
+}
+```
+
+**Kenapa bermasalah:** browser memakai `index.html` lama selama setahun tanpa bertanya, sehingga terus merujuk `app.<hash-lama>.js`, kode sebelum perbaikan. Deploy sukses di server, tapi user tidak pernah menerimanya. Sebaliknya, aset ber-hash diunduh ulang setiap kali walau isinya tidak mungkin berubah.
+
+### After
+
+```ts
+const ASET_BER_HASH = /\.[0-9a-f]{6,}\.(js|css)$/;
+function cacheHeadersFor(path: string) {
+  if (ASET_BER_HASH.test(path)) return { 'Cache-Control': 'public, max-age=31536000, immutable' };
+  return { 'Cache-Control': 'no-cache' };                               // HTML selalu dicek ulang
+}
+
+function respondWithEtag(req: Request, claim: ClaimDetail) {
+  const etag = `"${claim.id}-${claim.version}"`;                       // berubah saat versi klaim berubah
+  const headers = { ETag: etag, 'Cache-Control': 'no-cache' };
+  if (req.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers });
+  return Response.json(claim, { headers });
+}
+```
+
+Pola ini dipakai hampir semua aplikasi modern: **HTML selalu segar, aset ber-hash abadi**. Deploy baru = nama aset baru, sehingga HTML yang segar otomatis merujuk aset baru. Di depan server biasanya ada **CDN** yang menyimpan salinan di banyak kota; header yang sama menentukan perilakunya, dan `s-maxage` khusus berlaku untuk cache bersama seperti CDN.
+
+### Cookie: tersimpan, terkirim, terbaca
+
+Cookie sesi bisa gagal di tiga lapis, dan masing-masing terlihat di DevTools:
+
+1. **Tidak tersimpan.** Contohnya `SameSite=None` tanpa `Secure`: browser menolaknya. Terlihat sebagai ikon peringatan di Network → Cookies, dan cookie tidak ada di Application → Cookies.
+2. **Tidak terkirim.** `fetch` ke origin lain tidak membawa cookie kecuali `credentials: 'include'`. Cookie `SameSite=Lax`/`Strict` tidak terkirim ke request yang datang dari *site* lain.
+3. **Respons tidak boleh dibaca.** Untuk request berkredensial, server wajib menyebut origin **persis** (bukan `*`) dan `Access-Control-Allow-Credentials: true`.
+
+**Origin** = skema + host + port (`https://app.asuransi.co.id`). **Site** = domain terdaftarnya (`asuransi.co.id`). `app.asuransi.co.id` dan `api.asuransi.co.id` berbeda origin, tapi satu site.
+
+### Before
+
+```ts
+`sesi=${token}; SameSite=None`                         // ditolak browser (tanpa Secure) dan bisa dibaca JavaScript
+{ 'Access-Control-Allow-Origin': '*' }                 // ditolak untuk request berkredensial
+fetch(`${api}/api/sesi/klaim-saya`)                    // lintas origin: cookie tidak ikut
+```
+
+### After
+
+```ts
+`sesi=${token}; HttpOnly; Path=/; SameSite=Lax${secure ? '; Secure' : ''}`
+{ 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' }  // origin dari daftar izin
+fetch(`${api}/api/sesi/klaim-saya`, { credentials: 'include' })
+```
+
+`HttpOnly` membuat token tidak bisa dicuri lewat XSS (bagian 16), dan `SameSite=Lax` menahan sebagian besar serangan CSRF.
+
+**Versi HTTP.** HTTP/2 dan HTTP/3 mengirim banyak request sekaligus lewat satu koneksi, sehingga trik lama seperti menggabungkan semua file menjadi satu tidak lagi wajib. Yang tetap penting adalah ukuran total dan cache yang benar.
+
+> **Yang wajib kamu bisa (level junior):** membaca tab Network (status, timing, header cache); menjelaskan kenapa user masih melihat versi lama setelah deploy; menjelaskan kenapa cookie tidak terkirim. Latihan: [15 Versi lama setelah deploy](starter-lanjutan/latihan/15-cache-http/README.md), [16 Cookie yang tidak terkirim](starter-lanjutan/latihan/16-cookie/README.md).
+>
+> *Level senior (bacaan, tidak dilatih):* merancang strategi cache CDN dan invalidasinya, `stale-while-revalidate`, prioritas resource (`preload`, `preconnect`), dan kebijakan cookie lintas domain.
+
+## 21. Arsitektur front end skala besar: membangun agar bisa tumbuh
+
+**Intuisi.** Gedung perkantoran dihuni banyak perusahaan. Setiap perusahaan bebas menata ruangannya sendiri, tapi tamu masuk lewat **resepsionis** (API publik), bukan menerobos pintu belakang. Lift, tangga darurat, dan rambu dibuat sekali oleh pengelola gedung dan dipakai semua penghuni (**design system**). Aturan gedung tertulis dalam dokumen yang menjelaskan **alasannya** (ADR), supaya penghuni baru tidak mengulang kesalahan lama.
+
+Aplikasi enterprise dikerjakan puluhan orang dari beberapa tim selama bertahun-tahun. Masalah terbesarnya jarang "kode ini lambat". Yang lebih sering terjadi: "perubahan kecil di sini merusak sesuatu di sana", dan "ada tujuh versi tombol biru".
+
+### Batas fitur: satu pintu per fitur
+
+```
+src/fitur/
+├── klaim/          ← milik tim Klaim
+│   ├── index.ts    ← API publik: satu-satunya yang boleh diimpor fitur lain
+│   └── internal/   ← bebas diubah tim Klaim kapan saja
+└── pembayaran/     ← milik tim Pembayaran
+    ├── index.ts
+    └── internal/hitung.ts
+```
+
+### Before: impor ke bagian dalam fitur lain
+
+```tsx
+import { formatRupiah, kurangiRupiah } from '../pembayaran/internal/hitung';   // pintu belakang
+...
+<button className="btn-biru">Ajukan pembayaran</button>                          // tombol buatan sendiri
+```
+
+**Kenapa bermasalah**
+
+- Tim Pembayaran tidak tahu fungsi internalnya dipakai fitur lain. Saat mereka mengganti cara pembulatan, layar tim Klaim rusak di produksi, dan tidak ada test di fitur Pembayaran yang bisa mendeteksinya.
+- Tombol buatan sendiri tidak mengikuti standar ukuran sentuh, gaya fokus keyboard, dan warna. Perbaikan aksesibilitas harus diulang di setiap salinan.
+
+### After
+
+```tsx
+import { Lencana, Tombol } from '@/ds';                 // design system
+import { sisaPembayaran } from '../pembayaran';          // API publik fitur pembayaran
+...
+<p>Sisa pembayaran: {sisaPembayaran(claim.settlementAmount, sudahDibayar)}</p>
+<Tombol>Ajukan pembayaran</Tombol>
+```
+
+### Aturan ditegakkan mesin, bukan ingatan
+
+Aturan yang hanya diingat reviewer akan dilanggar saat tenggat mepet. Karena itu aturan arsitektur dituliskan sebagai **lint rule** yang berjalan di editor dan di CI:
+
+```js
+// eslint.config.mjs (potongan)
+'no-restricted-imports': ['error', { patterns: [{ group: ['**/pembayaran/internal/**'],
+  message: "Jangan impor bagian internal fitur pembayaran. Pakai '../pembayaran'. Lihat ADR 0001." }] }],
+'no-restricted-syntax': ['error', { selector: "JSXOpeningElement[name.name='button']",
+  message: "Pakai <Tombol> dari '@/ds'." }],
+```
+
+Pesan error yang baik menyebut **apa** yang salah, **apa** penggantinya, dan **di mana** alasannya ditulis.
+
+### Design system
+
+Design system adalah produk internal: komponen (Tombol, Input, Lencana, Dialog), **design token** (warna, jarak, tipografi; bagian 2), dan dokumentasi pemakaiannya. Untuk junior, aturannya sederhana: **cari dulu di design system sebelum membuat komponen sendiri.** Kalau yang dibutuhkan tidak ada, ajukan ke pemiliknya, jangan membuat salinan diam-diam.
+
+### ADR: menulis *kenapa*, bukan hanya *apa*
+
+*Architecture Decision Record* adalah dokumen pendek berisi **konteks** (masalah apa yang terjadi), **keputusan**, dan **konsekuensi** (termasuk alternatif yang ditolak beserta alasannya). Kode menunjukkan *apa* yang diputuskan; ADR menjelaskan *kenapa*, sehingga orang baru tidak "memperbaiki" aturan yang sebenarnya mencegah insiden lama. Setiap keputusan arsitektur adalah *trade-off*: aturan batas fitur membuat perubahan lebih aman, dengan harga sesekali harus meminta tim lain menambah ekspor.
+
+### Istilah yang akan kamu temui
+
+- **Monorepo:** banyak paket/aplikasi dalam satu repository (misalnya dengan Nx atau Turborepo). Memudahkan berbagi kode dan perubahan lintas paket dalam satu PR.
+- **Micro-frontend:** satu halaman disusun dari beberapa aplikasi yang di-deploy terpisah oleh tim berbeda. Isolasinya kuat, tapi kompleksitasnya tinggi: versi library ganda, konsistensi UI, dan performa.
+- **Dependency:** setiap paket npm adalah kode orang lain yang ikut dijalankan. Sebelum menambah satu, tanyakan ukurannya, siapa pemeliharanya, dan apakah design system atau platform sudah menyediakannya.
+
+> **Yang wajib kamu bisa (level junior):** memakai komponen design system tanpa membuat ulang; mematuhi batas modul; membaca ADR dan menjelaskan alasannya. Latihan: [18 Design system & batas modul](starter-lanjutan/latihan/18-arsitektur/README.md).
+>
+> *Level senior (bacaan, tidak dilatih):* merancang batas fitur dan API publiknya, memilih monorepo atau micro-frontend, serta menulis ADR untuk keputusan yang punya *trade-off* nyata.
+
 ## Rangkuman, checklist review, dan latihan
 
 Semua topik di modul ini bermuara pada lima kebiasaan berpikir: **server adalah sumber kebenaran, data di layar bisa usang, setiap aksi bisa terulang atau bersamaan, setiap kegagalan harus terlihat jelas, dan setiap fitur harus bisa dipakai semua orang, termasuk lewat keyboard dan screen reader.**
@@ -1613,11 +1934,14 @@ Semua topik di modul ini bermuara pada lima kebiasaan berpikir: **server adalah 
 | 11 | Mutasi aman | Transaksi ganda, keputusan saling timpa | Tombol terkunci, idempotency key per niat aksi, `If-Match` |
 | 12 | Alur antar form | Halaman kosong setelah refresh, angka usang disetujui | Serahkan ID lewat URL, draft di server |
 | 13 | Workflow | Tombol dan server tidak sinkron | `allowedActions`, status sebagai union |
-| 14 | Performa | Lag di tabel besar, load awal lambat | Pagination server, virtualisasi, Map/Set, lazy route |
+| 14 | Performa | Lag di tabel besar, load awal lambat, konten melompat | Pagination server, virtualisasi, Map/Set, lazy route; ukur LCP/INP/CLS |
 | 15 | Reliabilitas | Layar blank, error tak terlacak | Empat state, error boundary, correlation ID |
 | 16 | Keamanan | XSS, token dicuri, aksi tanpa izin | Escape/sanitasi, BFF + cookie HttpOnly, cek di server |
 | 17 | Angka & tanggal | Selisih rupiah, ID berubah, tanggal bergeser | Uang/ID string, hitung di backend, tanggal kalender tetap string |
 | 18 | Testing | Regresi dan bug konkurensi baru ketahuan di produksi | Testing Library + MSW; race, klik ganda, `409` sebagai test |
+| 19 | Arsitektur rendering | Hydration mismatch, data rahasia ikut ke browser | Render pertama deterministik; `'use client'` di daun |
+| 20 | Jaringan & cache | Versi lama setelah deploy, cookie tak terkirim | HTML `no-cache`, aset ber-hash `immutable`, ETag; cookie `HttpOnly` + `SameSite` |
+| 21 | Arsitektur skala besar | Perubahan satu tim merusak tim lain, tujuh versi tombol | API publik per fitur, design system, ADR, aturan di lint |
 
 ### **Checklist code review front end**
 
@@ -1638,6 +1962,10 @@ Semua topik di modul ini bermuara pada lima kebiasaan berpikir: **server adalah 
 - [ ] Tidak ada `dangerouslySetInnerHTML` tanpa sanitasi; tidak ada token di localStorage *(bagian 16)*
 - [ ] Tidak ada aritmetika uang; uang dan ID diperlakukan sebagai string; tanggal kalender tidak diubah ke `Date` UTC *(bagian 17)*
 - [ ] Perilaku penting punya test: empat state, `409`/`422`, klik ganda, dan race condition (Testing Library + MSW); test memakai `getByRole`/`getByLabelText`, bukan class CSS *(bagian 18)*
+- [ ] Perubahan performa dibuktikan dengan angka LCP/INP/CLS sebelum dan sesudah; gambar punya `width`/`height`; gambar utama tidak di-lazy-load *(bagian 14)*
+- [ ] Render pertama tidak bergantung pada waktu, `Math.random`, atau `window`; `'use client'` hanya di komponen interaktif; data rahasia tidak diteruskan ke Client Component *(bagian 19)*
+- [ ] HTML memakai `Cache-Control: no-cache`, aset ber-hash `immutable`; cookie sesi `HttpOnly`, `SameSite`, `Secure` di HTTPS; CORS berkredensial tanpa `*` *(bagian 20)*
+- [ ] Tidak ada impor ke `internal/` fitur lain; elemen dasar dari design system; aturan arsitektur ada di lint, alasannya di ADR *(bagian 21)*
 - [ ] Diuji dengan throttling Slow 3G dan di dua tab
 
 ### **Cek pemahaman**
@@ -1666,5 +1994,11 @@ Semua topik di modul ini bermuara pada lima kebiasaan berpikir: **server adalah 
 20. Kenapa token akses tidak boleh disimpan di localStorage, dan apa alternatifnya di reference app? *(bagian 16)*
 21. Kenapa `new Date("2026-10-10")` bisa menampilkan 9 Oktober? *(bagian 17)*
 22. Kenapa test sebaiknya mencari tombol dengan `getByRole`, bukan lewat class CSS? *(bagian 18)*
+23. Kenapa render pertama di browser harus sama dengan HTML dari server? Sebutkan tiga hal yang sering membuatnya berbeda. *(bagian 19)*
+24. Di mana sebaiknya `'use client'` ditaruh, dan apa akibatnya jika ditaruh di akar halaman? *(bagian 19)*
+25. Kenapa user masih bisa melihat versi lama setelah deploy, dan header apa yang mencegahnya? *(bagian 20)*
+26. Sebutkan tiga alasan cookie sesi tidak sampai ke server, dan cara memeriksanya di DevTools. *(bagian 20)*
+27. Apa arti LCP, INP, dan CLS dari sisi user, dan bagaimana membuktikan sebuah optimasi berhasil? *(bagian 14)*
+28. Kenapa fitur hanya boleh saling memakai lewat API publiknya, dan apa peran ADR? *(bagian 21)*
 
 **Bacaan lanjutan:** Every Layout oleh Heydon Pickering dan Andy Bell (CSS layout), Inclusive Design Patterns (aksesibilitas), Effective TypeScript (TypeScript), You Don't Know JS Yet (closure, async), Fluent React (rendering), High Performance Browser Networking (jaringan dan caching), Form Design Patterns (form), Web Application Security (keamanan), Testing JavaScript Applications (testing), blog "Practical React Query" oleh TkDodo (mindset server state), dan paper Goldberg tentang floating point.
