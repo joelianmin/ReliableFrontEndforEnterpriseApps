@@ -71,8 +71,3 @@ src/                 domain klaim, data contoh, design system (src/ds)
 bukti/               HAR dan laporan Lighthouse (latihan 15, 17)
 REFLEKSI.md          tebakan, Cek mandiri, refleksi
 ```
-
-## Untuk pengajar
-Solusi dan kunci Cek mandiri ada di repo private `ReliableFrontEndforEnterpriseAppsSolution` (folder `lanjutan/`).
-Dengan repo itu di-clone ke `starter-latihan/solusi`, jalankan `npm run verifikasi` (atau set `SOLUSI_DIR`).
-Setelah mengubah isi latihan, jalankan `npm run kunci-test` lalu commit `scripts/test-lock.json` dan `scripts/starter-lock.json`.
