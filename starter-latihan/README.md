@@ -78,11 +78,3 @@ Setiap latihan berdiri sendiri. Kalau macet di satu latihan, kamu tetap bisa lan
 latihan/NN-nama/   README + kode rusak + test (kriteria selesai)
 src/               kode bersama: tipe domain, API client, server palsu (MSW), helper test
 ```
-
-## Untuk pengajar
-Solusi ada di repo private terpisah (*ReliableFrontEndforEnterpriseAppsSolution*). Clone ke `starter-latihan/solusi`
-(folder itu di-ignore git), lalu `npm run verifikasi` memastikan setiap latihan **gagal** di starter dan **lulus** setelah solusi diterapkan
-(memakai salinan sementara di `.verifikasi/`). Bisa dibatasi ke latihan tertentu: `npm run verifikasi -- 03 07`.
-
-Sidik jari file test disimpan di `scripts/test-lock.json`. Jika kamu sengaja mengubah test, jalankan `npm run kunci-test`.
-Untuk menilai, jalankan `npm run cek` di folder mahasiswa: test yang diubah otomatis membuat latihan itu ❌.
