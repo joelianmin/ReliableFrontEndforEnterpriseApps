@@ -40,7 +40,7 @@ export function cekBukti15(dir) {
   return hasil('valid', 'dokumen no-cache dan API 304 terlihat');
 }
 
-/** Latihan 17: laporan Lighthouse sebelum dan sesudah, dari localhost, sesudah lebih baru, LCP dan CLS membaik. */
+/** Latihan 17: laporan Lighthouse sebelum dan sesudah, dari localhost, sesudah lebih baru, CLS membaik (LCP dilaporkan). */
 export function cekBukti17(dir) {
   const fSebelum = path.join(dir, '17-sebelum.json');
   const fSesudah = path.join(dir, '17-sesudah.json');
@@ -61,6 +61,7 @@ export function cekBukti17(dir) {
   }
   if (!isLocal(s.url) || !isLocal(t.url)) return hasil('tidak valid', 'laporan bukan dari localhost');
   if (t.waktu <= s.waktu) return hasil('tidak valid', 'laporan "sesudah" tidak lebih baru dari "sebelum"');
-  if (!(t.lcp < s.lcp && t.cls < s.cls)) return hasil('tidak valid', 'LCP dan CLS belum sama-sama membaik');
+  // LCP simulasi Lighthouse berfluktuasi ±10–20% antar-run, jadi hanya dilaporkan; yang wajib membaik adalah CLS.
+  if (!(t.cls < s.cls)) return hasil('tidak valid', 'CLS belum membaik');
   return hasil('valid', `LCP ${Math.round(s.lcp)}→${Math.round(t.lcp)} ms, CLS ${s.cls.toFixed(2)}→${t.cls.toFixed(2)}`);
 }

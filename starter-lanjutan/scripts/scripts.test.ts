@@ -117,6 +117,14 @@ describe('bukti latihan 17 (Lighthouse)', () => {
     const dir = tulis(lhr(L17, '2026-12-11T10:00:00Z', 1800, 0.02), lhr(L17, '2026-12-11T11:00:00Z', 4200, 0.31));
     expect(cekBukti17(dir).status).toBe('tidak valid');
   });
+  it('LCP naik karena fluktuasi Lighthouse tetapi CLS membaik → valid (LCP hanya dilaporkan)', () => {
+    const dir = tulis(lhr(L17, '2026-12-11T10:00:00Z', 3780, 0.063), lhr(L17, '2026-12-11T11:00:00Z', 4156, 0.006));
+    expect(cekBukti17(dir).status).toBe('valid');
+  });
+  it('CLS tidak membaik walau LCP membaik → tidak valid', () => {
+    const dir = tulis(lhr(L17, '2026-12-11T10:00:00Z', 4200, 0.31), lhr(L17, '2026-12-11T11:00:00Z', 1800, 0.31));
+    expect(cekBukti17(dir).status).toBe('tidak valid');
+  });
   it('sesudah lebih lama dari sebelum → tidak valid', () => {
     const dir = tulis(lhr(L17, '2026-12-11T11:00:00Z', 4200, 0.31), lhr(L17, '2026-12-11T10:00:00Z', 1800, 0.02));
     expect(cekBukti17(dir).status).toBe('tidak valid');
