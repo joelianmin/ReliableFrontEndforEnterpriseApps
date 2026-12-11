@@ -30,7 +30,7 @@ request berikutnya dijawab `401 Belum login`. Selain itu, tim keamanan menemukan
 ## 3. Kriteria selesai
 - [ ] `npm run latihan -- 16` → ✅ LULUS (6 test)
 - [ ] Di browser: setelah **1. Masuk**, **2. Ambil klaim saya** menghasilkan `200`, dan tombol **3** menampilkan
-  `document.cookie = ""` (token tidak terlihat oleh JavaScript)
+  `document.cookie` **tanpa** `sesi=` (token tidak terlihat oleh JavaScript; cookie lain dari localhost boleh ada)
 
 ## 4. Petunjuk
 <details><summary>Petunjuk 1</summary>

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
@@ -51,6 +53,14 @@ describe('Latihan 13: hydration mismatch', () => {
   it('label "Catatan" terhubung ke input-nya', async () => {
     await renderLaluHydrate();
     expect(screen.getByLabelText('Catatan')).toBeInstanceOf(HTMLTextAreaElement);
+  });
+
+  it('tidak menyembunyikan gejala: tanpa suppressHydrationWarning, Math.random, atau cabang typeof window', () => {
+    // Komentar diabaikan: yang dicek adalah kode yang benar-benar berjalan.
+    const kode = fs.readFileSync(path.join(__dirname, 'KartuKlaim.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(kode, 'suppressHydrationWarning hanya menyembunyikan peringatan; perbedaannya tetap ada').not.toMatch(/suppressHydrationWarning/);
+    expect(kode, 'Math.random menghasilkan nilai berbeda di server dan browser').not.toMatch(/Math\.random/);
+    expect(kode, 'typeof window bernilai berbeda di server dan browser').not.toMatch(/typeof\s+window/);
   });
 
   it('nomor polis tampil lengkap', async () => {

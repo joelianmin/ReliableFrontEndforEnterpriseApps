@@ -1,9 +1,9 @@
 {
-  "13-hydration/KartuKlaim.test.tsx": "d5c1039e8e463a02fea0986e793a988a0ec101cb16c0e5ecdcc4417e8c4713b6",
-  "14-batas-server-client/batas.test.ts": "7c9e558316e4416878ae5f8663d3d96f14fa8e9c4d9561ddcae2b71c3ef97d60",
+  "13-hydration/KartuKlaim.test.tsx": "e1283111a0d448207165eea09cd77a38c85dc9d21ae10452dab7133cda374077",
+  "14-batas-server-client/batas.test.ts": "50a30ce132cd0cba21a0b58c97dbe3bf9e8778a259b35ca3039c376198a3d946",
   "14-batas-server-client/render.test.tsx": "c47473adc6fcb7f837e2db017570ab16b4edc020d2f9ae0f931cc3fc4e31c151",
   "15-cache-http/cache.test.ts": "8b19dcb94cb0942968aa6582b704a756c5110cae63ebfb1c348869a60a677aac",
   "16-cookie/cookie.test.ts": "b89af7bb8b6bd965b01ba28153b373fcfefb599ff454d8975f873bc1cc27d447",
   "17-web-vitals/vitals.test.tsx": "fe38745ae7200acb3a214cfe8cce9ca05a380eb25ff338903ec4e11e4a5f1805",
-  "18-arsitektur/arsitektur.test.tsx": "d70390b6e097b3250ce96001f308c305532f751718b522460e30d3bb3db2eebe"
+  "18-arsitektur/arsitektur.test.tsx": "aa8380a8322349d803490cd63aab0f0b209e12fc435f8249492570828a32f4a1"
 }

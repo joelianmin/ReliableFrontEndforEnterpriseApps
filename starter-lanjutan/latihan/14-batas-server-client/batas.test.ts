@@ -15,8 +15,14 @@ describe('Latihan 14: batas server/client', () => {
     expect(pakaiClient('TombolSetujui.tsx')).toBe(true);
   });
 
+  it('HalamanKlaim tidak memakai state/effect dan tidak mengoper fungsi ke komponen lain (Server Component sungguhan)', () => {
+    const kode = baca('HalamanKlaim.tsx');
+    expect(kode, 'Server Component tidak boleh memakai useState/useEffect/useReducer').not.toMatch(/\buse(State|Effect|Reducer|LayoutEffect)\b/);
+    expect(kode, 'Fungsi (onX={...}) tidak bisa dikirim dari Server Component ke Client Component').not.toMatch(/\bon[A-Z]\w*=\{/);
+  });
+
   it('tidak ada Client Component yang mengimpor db.ts (data rahasia tidak ikut terkirim ke browser)', () => {
-    const pelanggar = fileKode.filter(f => pakaiClient(f) && /from\s+['"]\.\/db['"]/.test(baca(f)));
+    const pelanggar = fileKode.filter(f => pakaiClient(f) && /from\s+['"][^'"]*\bdb(\.ts)?['"]/.test(baca(f)));
     expect(pelanggar).toEqual([]);
   });
 });

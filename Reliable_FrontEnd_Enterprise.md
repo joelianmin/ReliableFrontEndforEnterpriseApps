@@ -1221,7 +1221,7 @@ Keluhan "lambat" dan "suka loncat" tidak bisa diperbaiki sebelum diterjemahkan k
 | Metrik | Yang diukur | Pertanyaan user | Baik |
 | --- | --- | --- | --- |
 | **LCP** (Largest Contentful Paint) | Kapan elemen terbesar di layar (biasanya gambar atau judul utama) selesai tampil | "Kapan halamannya muncul?" | ≤ 2,5 detik |
-| **INP** (Interaction to Next Paint) | Jeda dari klik/ketikan sampai layar berubah, diambil dari interaksi terlambat selama halaman dipakai | "Kenapa ketikanku tertahan?" | ≤ 200 ms |
+| **INP** (Interaction to Next Paint) | Jeda dari klik/ketikan sampai layar berubah, diambil dari interaksi yang paling lambat selama halaman dipakai | "Kenapa ketikanku tertahan?" | ≤ 200 ms |
 | **CLS** (Cumulative Layout Shift) | Total pergeseran konten yang tidak diminta user | "Kenapa aku salah klik?" | ≤ 0,1 |
 
 #### Before: gambar utama di-lazy-load, tanpa ukuran, dan pengumuman yang mendorong konten
@@ -1248,6 +1248,8 @@ Keluhan "lambat" dan "suka loncat" tidak bisa diperbaiki sebelum diterjemahkan k
 const qTertunda = useDeferredValue(q);                       // ketikan diprioritaskan
 const ringkasan = useMemo(() => hitungRingkasan(KLAIM, qTertunda), [qTertunda]);
 ```
+
+`useDeferredValue` membuat ketikan tampil dulu, lalu perhitungan menyusul. Tapi satu panggilan fungsi yang berat tetap tidak bisa dipotong oleh React: selama `hitungRingkasan` berjalan, ketikan berikutnya menunggu. React hanya bisa menyela **di antara** komponen. Jika satu perhitungan masih terlalu lama, pecah pekerjaannya, kurangi datanya (pagination), atau pindahkan ke Web Worker.
 
 **Lab vs lapangan.** Lighthouse (*lab*) mengukur satu kali muat di laptopmu dengan jaringan dan CPU yang disimulasikan. Hasilnya bisa dibandingkan sebelum/sesudah, tapi berfluktuasi ±10–20% antar-run. Data *lapangan* (RUM, *Real User Monitoring*, misalnya CrUX atau pustaka `web-vitals` yang mengirim angka dari browser user) menunjukkan pengalaman nyata: perangkat murah, jaringan seluler, dan interaksi sungguhan. INP hanya muncul jika ada interaksi, jadi Lighthouse mode Navigation tidak mengukurnya. Pakai panel **Performance → Live metrics** di DevTools.
 
@@ -1649,7 +1651,10 @@ Next.js memakai ketiganya dalam satu aplikasi: setiap route dipilih otomatis (li
 
 ### Hydration: render dua kali, hasil harus sama
 
-Dengan SSR, komponen dirender **dua kali**: di server menjadi HTML, lalu di browser untuk "menghidupkan" HTML itu (memasang event handler dan state). Proses kedua disebut **hydration**. React mengharapkan render pertama di browser **persis sama** dengan HTML dari server. Kalau berbeda, React melapor *hydration mismatch*, membuang HTML server, dan merender ulang dari nol. User melihat kedipan, dan keuntungan SSR hilang.
+Dengan SSR, komponen dirender **dua kali**: di server menjadi HTML, lalu di browser untuk "menghidupkan" HTML itu (memasang event handler dan state). Proses kedua disebut **hydration**. React mengharapkan render pertama di browser **persis sama** dengan HTML dari server. Kalau berbeda, React melapor *hydration mismatch*. Akibatnya tergantung jenis perbedaannya:
+
+- **Teks atau struktur berbeda:** React membuang HTML server di bagian itu dan merender ulang di browser. User melihat kedipan, dan keuntungan SSR hilang.
+- **Atribut berbeda** (misalnya `id`, `className`): React hanya memberi peringatan dan **tidak memperbaikinya**. Atribut dari server tetap dipakai, sehingga `id` di DOM bisa tidak cocok dengan yang dipakai React. Akibatnya `<label htmlFor>` atau `aria-describedby` diam-diam menunjuk elemen yang salah.
 
 ### Before: render yang bergantung pada waktu, keacakan, dan `window`
 
@@ -1813,10 +1818,10 @@ Pola ini dipakai hampir semua aplikasi modern: **HTML selalu segar, aset ber-has
 Cookie sesi bisa gagal di tiga lapis, dan masing-masing terlihat di DevTools:
 
 1. **Tidak tersimpan.** Contohnya `SameSite=None` tanpa `Secure`: browser menolaknya. Terlihat sebagai ikon peringatan di Network → Cookies, dan cookie tidak ada di Application → Cookies.
-2. **Tidak terkirim.** `fetch` ke origin lain tidak membawa cookie kecuali `credentials: 'include'`. Cookie `SameSite=Lax`/`Strict` tidak terkirim ke request yang datang dari *site* lain.
+2. **Tidak terkirim.** `fetch` ke origin lain tidak membawa cookie kecuali `credentials: 'include'`. Untuk request yang dipicu dari *site* lain: cookie `SameSite=Strict` tidak pernah terkirim; cookie `SameSite=Lax` tidak terkirim pada sub-request (`fetch`, gambar, iframe, form `POST`), tetapi **tetap terkirim** saat user berpindah halaman lewat link biasa (navigasi `GET` di tab utama). Cookie `SameSite=None; Secure` selalu terkirim.
 3. **Respons tidak boleh dibaca.** Untuk request berkredensial, server wajib menyebut origin **persis** (bukan `*`) dan `Access-Control-Allow-Credentials: true`.
 
-**Origin** = skema + host + port (`https://app.asuransi.co.id`). **Site** = domain terdaftarnya (`asuransi.co.id`). `app.asuransi.co.id` dan `api.asuransi.co.id` berbeda origin, tapi satu site.
+**Origin** = skema + host + port (`https://app.asuransi.co.id`). **Site** = skema + domain terdaftarnya (`https://asuransi.co.id`). `app.asuransi.co.id` dan `api.asuransi.co.id` berbeda origin, tapi satu site.
 
 ### Before
 

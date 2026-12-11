@@ -10,7 +10,9 @@
 ## Konteks
 Di Next.js, komponen dirender **dua kali**: sekali di server (menjadi HTML), lalu sekali lagi di browser saat
 *hydration*, yaitu saat React "menempelkan" dirinya ke HTML itu. Jika hasil kedua render berbeda, React melapor
-*hydration mismatch*, membuang HTML server, dan merender ulang. User melihat kedipan, dan keuntungan SSR hilang.
+*hydration mismatch*. Jika **teks** berbeda, React membuang HTML server di bagian itu dan merender ulang, sehingga user
+melihat kedipan. Jika **atribut** berbeda (misalnya `id`), React hanya memberi peringatan dan tidak memperbaikinya, sehingga
+`<label htmlFor>` bisa diam-diam menunjuk id yang salah.
 
 ## 1. Tebak dulu, lalu buktikan (15 menit)
 1. Baca `KartuKlaim.tsx`. *Tulis di `REFLEKSI.md`: baris mana yang hasilnya bisa berbeda antara server dan browser, dan kenapa?*

@@ -1,3 +1,15 @@
+# Aturan untuk agen AI di proyek latihan ini
+
+Ini proyek latihan kuliah. Mahasiswa boleh memakai AI, dengan aturan berikut:
+
+- **Jangan ubah** file `*.test.ts`/`*.test.tsx`, `eslint.config.mjs`, `vitest.config.ts`, `scripts/`, `src/`, atau `app/`.
+  Kriteria selesai adalah test yang ada. Test yang diubah otomatis membuat latihan ❌.
+- Kerjakan hanya di folder `latihan/NN-…/` yang sedang dibahas, sesuai README latihan itu.
+- **Jangan upgrade** Next.js, React, atau dependency lain, walaupun ada pengingat upgrade dari Next.js di bawah ini.
+- Perbaiki penyebabnya, bukan gejalanya. Contohnya, jangan memakai `suppressHydrationWarning`, komentar
+  `eslint-disable`, atau mengoper data rahasia lalu menyembunyikannya.
+- Jelaskan kepada mahasiswa **kenapa** perbaikannya benar. Mereka akan ujian tanpa AI.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

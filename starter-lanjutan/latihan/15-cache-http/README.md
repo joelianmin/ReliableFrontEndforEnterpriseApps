@@ -22,7 +22,8 @@ dan aset itu mengambil data dari `/api/claims/c-1`.
    1. `npm run dev`, lalu buka `http://localhost:3000/latihan/15` dengan **mengetik URL lalu Enter**. DevTools →
       **Network**, dan pastikan **Disable cache tidak dicentang**.
    2. "Deploy": ubah hash di `versi.ts` menjadi `b7e210`, lalu simpan.
-   3. Buka lagi URL tadi dengan mengetik URL dan Enter (bukan tombol reload). Versi mana yang tampil? Klik request
+   3. Buka **tab baru**, ketik URL tadi lalu Enter. Jangan memakai tombol reload, dan jangan mengetik ulang di tab yang
+      sama, karena keduanya membuat browser mengecek ulang ke server. Versi mana yang tampil? Klik request
       `latihan/15` di Network dan lihat kolom **Size**: `(disk cache)`?
    4. Lihat juga request `c-1`: statusnya selalu 200, dan ukurannya penuh setiap kali.
 

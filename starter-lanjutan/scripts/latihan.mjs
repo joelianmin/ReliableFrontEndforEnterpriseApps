@@ -21,7 +21,7 @@ if (!name) {
   process.exit(2);
 }
 const folder = path.join(dir, name);
-const env = { LATIHAN_DIR: dir };
+const env = { LATIHAN_DIR: dir, TZ: 'UTC' };
 const log = (...m) => { if (!quiet) console.log(...m); };
 const problems = [];
 

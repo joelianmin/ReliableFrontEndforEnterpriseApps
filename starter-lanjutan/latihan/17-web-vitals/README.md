@@ -22,8 +22,9 @@ diterjemahkan ke angka:
    **Navigation**, device **Mobile**, kategori **Performance** saja → **Analyze page load**.
 4. Di laporan: menu ⋮ (kanan atas) → **Save as JSON** → simpan sebagai `starter-lanjutan/bukti/17-sebelum.json`.
    Catat angka LCP dan CLS di `REFLEKSI.md`, lalu lihat bagian **Diagnostics** (misalnya *Avoid large layout shifts*).
-5. INP tidak diukur oleh Lighthouse mode Navigation. Buka DevTools → **Performance**, lihat **Live metrics**, lalu
-   ketik cepat di kotak "Cari klaim". Catat angka INP-nya.
+5. INP tidak diukur oleh Lighthouse mode Navigation. Buka DevTools → **Performance**, atur **CPU: 6x slowdown**
+   (laptop mahasiswa jauh lebih cepat daripada HP murah milik user), lihat **Live metrics**, lalu ketik cepat di kotak
+   "Cari klaim". Catat angka INP-nya. Ukur "sesudah" dengan pengaturan CPU yang sama.
 
 ## 2. Tugas
 1. **LCP:** gambar utama (alt "Kantor klaim asuransi") tidak boleh di-lazy-load dan diunduh dengan prioritas tinggi.
@@ -32,7 +33,7 @@ diterjemahkan ke angka:
    - Pengumuman datang ±1 detik setelah halaman tampil. Wadahnya (`role="region"`, `aria-label="Pengumuman"`) harus
      sudah ada sejak awal dengan tinggi minimum, supaya konten di bawahnya tidak terdorong.
 3. **INP:** saat mengetik di "Cari klaim", teks yang diketik dan baris "Filter: …" harus tampil dulu. Perhitungan
-   berat (`hitungRingkasan`) menyusul tanpa memblokir input.
+   berat (`hitungRingkasan`) menyusul belakangan, sehingga ketikan tidak lagi menunggu perhitungan selesai.
 
 ## 3. Kriteria selesai
 - [ ] `npm run latihan -- 17` → ✅ LULUS (4 test)
@@ -59,7 +60,8 @@ menurunkan LCP secara nyata? (Petunjuk: lihat ukuran file gambarnya di tab Netwo
 - Hero: `<img … width={1200} height={675} fetchPriority="high" style={{ width: '100%', height: 'auto' }} />`, tanpa `loading="lazy"`.
 - Banner: selalu render `<div role="region" aria-label="Pengumuman" style={{ minHeight: 56 }}>{pesan}</div>`.
 - Filter: `const qTertunda = useDeferredValue(q)`, lalu `useMemo(() => hitungRingkasan(KLAIM, qTertunda), [qTertunda])`.
-  Alternatifnya, `startTransition` untuk state hasil.
+  Alternatifnya, simpan filter tertunda di state kedua yang diubah di dalam `startTransition`. Jangan menghitung
+  ringkasan di dalam event handler: perhitungannya tetap memblokir ketikan.
 </details>
 
 Solusi: dibagikan pengajar setelah batas pengumpulan.
