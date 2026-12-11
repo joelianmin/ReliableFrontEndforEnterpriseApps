@@ -1,0 +1,6 @@
+.next/
+.verifikasi/
+solusi/
+next-env.d.ts.bak
+*.tsbuildinfo
+next-env.d.ts
