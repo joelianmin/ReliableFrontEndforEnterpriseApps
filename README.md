@@ -8,9 +8,11 @@ data berubah, dan user melakukan hal yang tak terduga.
 
 | | Isi |
 |---|---|
-| 📘 [Modul: Front End Enterprise yang Andal](Reliable_FrontEnd_Enterprise.md) | Materi 18 bagian, masing-masing dengan contoh *before/after* dan Cek Pemahaman |
+| 📘 [Modul: Front End Enterprise yang Andal](Reliable_FrontEnd_Enterprise.md) | Materi 21 bagian, masing-masing dengan contoh *before/after* dan Cek Pemahaman |
 | 🗓️ [Latihan 6 Jam](LATIHAN-6-JAM.md) | Daftar 12 latihan, waktu, bagian modul, dan checklist keamanan |
 | 🛠️ [Starter latihan](starter-latihan/README.md) | Proyek siap pakai: kode rusak, test sebagai kriteria selesai, petunjuk |
+| 🚀 [Latihan Lanjutan 10 Jam](LATIHAN-LANJUTAN-10-JAM.md) | 6 latihan fondasi senior level junior: rendering, jaringan & cache, Web Vitals, arsitektur |
+| 🧰 [Starter latihan lanjutan](starter-lanjutan/README.md) | Proyek Next.js untuk latihan 13–18 |
 
 ## Mulai
 
@@ -44,6 +46,28 @@ Baca dulu [cara mengerjakan latihan](starter-latihan/README.md#cara-mengerjakan-
 | 11 | [Menulis test dialog Decline](starter-latihan/latihan/11-menulis-test/README.md) | 35 | 18 Testing |
 | 12 | [Uang, ID, dan tanggal](starter-latihan/latihan/12-uang-tanggal/README.md) | 15 | 17 Angka & tanggal |
 
+## Latihan lanjutan (10 jam)
+
+Sudah punya repo `fe-enterprise-<NIM>`? Tarik materi baru, lalu ikuti [starter-lanjutan/README.md](starter-lanjutan/README.md):
+
+```bash
+git pull upstream main
+cd starter-lanjutan
+npm install
+npm run latihan -- 13
+```
+
+| # | Latihan | Menit | Bagian modul |
+|---|---|---|---|
+| 13 | [Hydration mismatch](starter-lanjutan/latihan/13-hydration/README.md) | 70 | 19 Arsitektur rendering |
+| 14 | [Batas server/client](starter-lanjutan/latihan/14-batas-server-client/README.md) | 70 | 19 Arsitektur rendering |
+| 15 | [Versi lama setelah deploy](starter-lanjutan/latihan/15-cache-http/README.md) | 75 | 20 Jaringan & cache |
+| 16 | [Cookie yang tidak terkirim](starter-lanjutan/latihan/16-cookie/README.md) | 45 | 20 Jaringan & cache |
+| 17 | [Web Vitals](starter-lanjutan/latihan/17-web-vitals/README.md) | 110 | 14 Performa (mengukur) |
+| 18 | [Design system & batas modul](starter-lanjutan/latihan/18-arsitektur/README.md) | 60 | 21 Arsitektur skala besar |
+
 ## Teknologi
 
 React 18 · TypeScript · Vite · TanStack Query · Zod · React Router · MSW (API palsu) · Vitest + Testing Library
+
+Latihan lanjutan: Next.js 16 (App Router) · React 19 · ESLint
