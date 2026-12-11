@@ -20,6 +20,11 @@ jalan, tapi ada dua masalah.
    yang ikut terkirim ke browser? Apa akibatnya bagi isi `db.ts`?*
 2. Buktikan kebocoran: `npm run build && npm run start` → buka `http://localhost:3000/latihan/14`. DevTools →
    **Sources** → tekan `Ctrl/Cmd + Shift + F`, cari kata `RAHASIA`.
+   Jika halamannya error sehingga Sources kosong, cari langsung di bundle browser hasil build (semua OS):
+   ```bash
+   node -e "const fs=require('fs'),p=require('path');const w=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?w(p.join(d,e.name)):[p.join(d,e.name)]);console.log(w('.next/static').filter(f=>fs.readFileSync(f,'utf8').includes('RAHASIA')))"
+   ```
+   Daftar file yang muncul adalah JavaScript yang dikirim ke browser setiap user. `[]` berarti aman.
 3. Buktikan error kedua: `npm run dev` → buka halaman yang sama, lalu lihat terminal tempat `npm run dev` berjalan.
    *Kenapa `window` tidak ada?*
 
@@ -32,7 +37,7 @@ jalan, tapi ada dua masalah.
 
 ## 3. Kriteria selesai
 - [ ] `npm run latihan -- 14` → ✅ LULUS (5 test)
-- [ ] Setelah `npm run build && npm run start`, pencarian `RAHASIA` di Sources tidak menemukan apa pun
+- [ ] Setelah `npm run build && npm run start`, pencarian `RAHASIA` di Sources tidak menemukan apa pun (atau perintah di langkah 1.2 menampilkan `[]`)
 
 ## 4. Petunjuk
 <details><summary>Petunjuk 1</summary>
